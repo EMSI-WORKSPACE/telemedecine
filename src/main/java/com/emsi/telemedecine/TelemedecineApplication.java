@@ -8,7 +8,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import javax.swing.SwingUtilities;
 
 @SpringBootApplication
-public class TelemedecineApplication {
+public class TelemedecineApplication  {
 
     public static void main(String[] args) {
         // headless(false) is REQUIRED, otherwise Swing throws HeadlessException

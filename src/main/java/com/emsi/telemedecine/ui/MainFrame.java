@@ -8,6 +8,7 @@ package com.emsi.telemedecine.ui;
  *
  * @author bilal
  */
+@org.springframework.stereotype.Component
 public class MainFrame extends javax.swing.JFrame {
 
     /**
