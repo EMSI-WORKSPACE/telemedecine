@@ -4,8 +4,11 @@ import com.emsi.telemedecine.entity.User;
 import com.emsi.telemedecine.enums.Role;
 import com.emsi.telemedecine.helper.StringHelper;
 import com.emsi.telemedecine.service.AuthService;
+import com.emsi.telemedecine.service.DisponibiliteService;
 import com.emsi.telemedecine.service.PatientService;
 import com.emsi.telemedecine.service.RechercheMedecinService;
+import com.emsi.telemedecine.service.RendezVousService;
+import com.emsi.telemedecine.service.SalleAttenteService;
 import com.emsi.telemedecine.service.SessionService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Lazy;
@@ -18,6 +21,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import java.beans.PropertyVetoException;
+import java.util.function.Supplier;
 
 /**
  * Menu principal : affiche les actions selon le rôle de l'utilisateur connecté.
@@ -32,16 +36,24 @@ public class MainFrame extends JFrame {
     private final SessionService sessionService;
     private final PatientService patientService;
     private final RechercheMedecinService rechercheMedecinService;
+    private final DisponibiliteService disponibiliteService;
+    private final RendezVousService rendezVousService;
+    private final SalleAttenteService salleAttenteService;
     private final ObjectProvider<LoginFrame> loginFrame;
 
     private final JDesktopPane bureau = new JDesktopPane();
 
     public MainFrame(AuthService authService, SessionService sessionService, PatientService patientService,
-                     RechercheMedecinService rechercheMedecinService, ObjectProvider<LoginFrame> loginFrame) {
+                     RechercheMedecinService rechercheMedecinService, DisponibiliteService disponibiliteService,
+                     RendezVousService rendezVousService, SalleAttenteService salleAttenteService,
+                     ObjectProvider<LoginFrame> loginFrame) {
         this.authService = authService;
         this.sessionService = sessionService;
         this.patientService = patientService;
         this.rechercheMedecinService = rechercheMedecinService;
+        this.disponibiliteService = disponibiliteService;
+        this.rendezVousService = rendezVousService;
+        this.salleAttenteService = salleAttenteService;
         this.loginFrame = loginFrame;
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -65,9 +77,19 @@ public class MainFrame extends JFrame {
             JMenu menuPatient = new JMenu("Patient");
             ajouterAction(menuPatient, "Mon profil", this::ouvrirProfil);
             ajouterAction(menuPatient, "Rechercher un médecin", this::ouvrirRecherche);
+            ajouterAction(menuPatient, "Réserver un rendez-vous", this::ouvrirReservation);
+            ajouterAction(menuPatient, "Mes rendez-vous", this::ouvrirMesRendezVous);
+            ajouterAction(menuPatient, "Salle d'attente", this::ouvrirSalleAttentePatient);
             barre.add(menuPatient);
         }
-        // Les menus Médecin et Administrateur seront ajoutés ici
+        if (authService.aLeRole(utilisateur, Role.MEDECIN)) {
+            JMenu menuMedecin = new JMenu("Médecin");
+            ajouterAction(menuMedecin, "Mon agenda", this::ouvrirAgenda);
+            ajouterAction(menuMedecin, "Mes disponibilités", this::ouvrirDisponibilites);
+            ajouterAction(menuMedecin, "Salle d'attente", this::ouvrirSalleAttenteMedecin);
+            barre.add(menuMedecin);
+        }
+        // Le menu Administrateur sera ajouté ici
 
         JMenu menuCompte = new JMenu("Compte");
         ajouterAction(menuCompte, "Déconnexion", this::seDeconnecter);
@@ -87,36 +109,63 @@ public class MainFrame extends JFrame {
                 + " (" + utilisateur.getRole() + ")");
     }
 
+    private Long idUtilisateur() {
+        return sessionService.getUtilisateur().getId();
+    }
+
     private void ouvrirProfil() {
-        if (!estDejaOuverte(ProfilPatientFrame.class)) {
-            Long patientId = sessionService.getUtilisateur().getId();
-            afficherFenetre(new ProfilPatientFrame(patientService, patientId, patient -> {
-                sessionService.actualiser(patient);
-                if (sessionService.estConnecte()) {
-                    afficherTitre(sessionService.getUtilisateur());
-                }
-            }));
-        }
+        ouvrirFenetre(ProfilPatientFrame.class, () -> new ProfilPatientFrame(patientService, idUtilisateur(), patient -> {
+            sessionService.actualiser(patient);
+            if (sessionService.estConnecte()) {
+                afficherTitre(sessionService.getUtilisateur());
+            }
+        }));
     }
 
     private void ouvrirRecherche() {
-        if (!estDejaOuverte(RechercheMedecinFrame.class)) {
-            afficherFenetre(new RechercheMedecinFrame(rechercheMedecinService));
-        }
+        ouvrirFenetre(RechercheMedecinFrame.class, () -> new RechercheMedecinFrame(rechercheMedecinService));
     }
 
-    // Si la fenêtre existe déjà, on la remet au premier plan
-    private boolean estDejaOuverte(Class<? extends JInternalFrame> type) {
+    private void ouvrirReservation() {
+        ouvrirFenetre(ReservationFrame.class, () -> new ReservationFrame(rechercheMedecinService,
+                disponibiliteService, rendezVousService, idUtilisateur()));
+    }
+
+    private void ouvrirMesRendezVous() {
+        ouvrirFenetre(MesRendezVousFrame.class, () -> new MesRendezVousFrame(rendezVousService,
+                disponibiliteService, salleAttenteService, idUtilisateur()));
+    }
+
+    private void ouvrirSalleAttentePatient() {
+        Long patientId = idUtilisateur();
+        ouvrirFenetre(SalleAttenteFrame.class,
+                () -> new SalleAttenteFrame(() -> salleAttenteService.placesDuPatient(patientId)));
+    }
+
+    private void ouvrirAgenda() {
+        ouvrirFenetre(AgendaMedecinFrame.class, () -> new AgendaMedecinFrame(rendezVousService, idUtilisateur()));
+    }
+
+    private void ouvrirDisponibilites() {
+        ouvrirFenetre(DisponibilitesFrame.class,
+                () -> new DisponibilitesFrame(disponibiliteService, idUtilisateur()));
+    }
+
+    private void ouvrirSalleAttenteMedecin() {
+        Long medecinId = idUtilisateur();
+        ouvrirFenetre(SalleAttenteFrame.class,
+                () -> new SalleAttenteFrame(() -> salleAttenteService.fileDuMedecin(medecinId)));
+    }
+
+    // Si la fenêtre existe déjà, on la remet au premier plan au lieu d'en créer une autre
+    private void ouvrirFenetre(Class<? extends JInternalFrame> type, Supplier<JInternalFrame> creation) {
         for (JInternalFrame fenetre : bureau.getAllFrames()) {
             if (type.isInstance(fenetre)) {
                 activer(fenetre);
-                return true;
+                return;
             }
         }
-        return false;
-    }
-
-    private void afficherFenetre(JInternalFrame fenetre) {
+        JInternalFrame fenetre = creation.get();
         int decalage = 30 * bureau.getAllFrames().length;
         fenetre.setLocation(20 + decalage, 20 + decalage);
         bureau.add(fenetre);
