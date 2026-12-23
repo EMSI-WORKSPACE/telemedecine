@@ -1,6 +1,7 @@
 package com.emsi.telemedecine.ui;
 
 import com.emsi.telemedecine.entity.Patient;
+import com.emsi.telemedecine.enums.ChampPatient;
 import com.emsi.telemedecine.helper.DateHelper;
 import com.emsi.telemedecine.service.ModificationProfil;
 import com.emsi.telemedecine.service.PatientService;
@@ -26,6 +27,7 @@ class ProfilPatientFrame extends JInternalFrame {
     private final JTextField champTelephone = new JTextField(22);
     private final JTextField champDateNaissance = new JTextField(22);
     private final JTextField champAdresse = new JTextField(22);
+    private final FormulairePanel formulaire = new FormulairePanel();
     private final JButton boutonEnregistrer = new JButton("Enregistrer");
 
     ProfilPatientFrame(PatientService patientService, Long patientId, Consumer<Patient> apresModification) {
@@ -38,18 +40,18 @@ class ProfilPatientFrame extends JInternalFrame {
     }
 
     private void construireFenetre() {
-        FormulairePanel formulaire = new FormulairePanel();
-        formulaire.ajouterLigne("Nom *", champNom);
-        formulaire.ajouterLigne("Prénom *", champPrenom);
-        formulaire.ajouterLigne("Email", champEmail);
-        formulaire.ajouterLigne("Téléphone", champTelephone);
-        formulaire.ajouterLigne("Date de naissance * (jj/mm/aaaa)", champDateNaissance);
-        formulaire.ajouterLigne("Adresse", champAdresse);
+        formulaire.ajouterLigne("Nom *", champNom, ChampPatient.NOM);
+        formulaire.ajouterLigne("Prénom *", champPrenom, ChampPatient.PRENOM);
+        formulaire.ajouterLigne("Email", champEmail, ChampPatient.EMAIL);
+        formulaire.ajouterLigne("Téléphone", champTelephone, ChampPatient.TELEPHONE);
+        formulaire.ajouterLigne("Date de naissance * (jj/mm/aaaa)", champDateNaissance, ChampPatient.DATE_NAISSANCE);
+        formulaire.ajouterLigne("Adresse", champAdresse, ChampPatient.ADRESSE);
         champEmail.setEditable(false); // l'email sert d'identifiant de connexion
 
         JPanel boutons = new JPanel();
         boutons.add(boutonEnregistrer);
         boutonEnregistrer.addActionListener(e -> enregistrer());
+        getRootPane().setDefaultButton(boutonEnregistrer); // touche Entrée
 
         add(formulaire, BorderLayout.CENTER);
         add(boutons, BorderLayout.SOUTH);
@@ -74,7 +76,8 @@ class ProfilPatientFrame extends JInternalFrame {
         ModificationProfil saisie = new ModificationProfil(champNom.getText(), champPrenom.getText(),
                 champTelephone.getText(), champDateNaissance.getText(), champAdresse.getText());
         TacheFond.executer(this, boutonEnregistrer,
-                () -> patientService.modifierProfil(patientId, saisie), this::confirmer);
+                () -> patientService.modifierProfil(patientId, saisie), this::confirmer,
+                formulaire::montrerErreur);
     }
 
     private void confirmer(Patient patient) {

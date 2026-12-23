@@ -2,6 +2,7 @@ package com.emsi.telemedecine.service;
 
 import com.emsi.telemedecine.entity.DossierMedical;
 import com.emsi.telemedecine.entity.Patient;
+import com.emsi.telemedecine.enums.ChampPatient;
 import com.emsi.telemedecine.exception.DonneesInvalidesException;
 import com.emsi.telemedecine.exception.EmailDejaUtiliseException;
 import com.emsi.telemedecine.exception.PatientIntrouvableException;
@@ -44,12 +45,12 @@ public class PatientService {
     /** Crée le compte du patient et son dossier médical vide. */
     @Transactional
     public Patient inscrire(InscriptionPatient saisie) {
-        String nom = lireTexteObligatoire("Le nom", saisie.nom(), 100);
-        String prenom = lireTexteObligatoire("Le prénom", saisie.prenom(), 100);
+        String nom = lireTexteObligatoire(ChampPatient.NOM, saisie.nom(), 100);
+        String prenom = lireTexteObligatoire(ChampPatient.PRENOM, saisie.prenom(), 100);
         String email = lireEmail(saisie.email());
         String telephone = lireTelephone(saisie.telephone());
         LocalDate dateNaissance = lireDateNaissance(saisie.dateNaissance());
-        String adresse = lireTexteFacultatif("L'adresse", saisie.adresse(), 255);
+        String adresse = lireTexteFacultatif(ChampPatient.ADRESSE, saisie.adresse(), 255);
         verifierMotDePasse(saisie.motDePasse(), saisie.confirmation());
 
         if (userRepository.existsByEmail(email)) {
@@ -71,11 +72,11 @@ public class PatientService {
 
     @Transactional
     public Patient modifierProfil(Long patientId, ModificationProfil saisie) {
-        String nom = lireTexteObligatoire("Le nom", saisie.nom(), 100);
-        String prenom = lireTexteObligatoire("Le prénom", saisie.prenom(), 100);
+        String nom = lireTexteObligatoire(ChampPatient.NOM, saisie.nom(), 100);
+        String prenom = lireTexteObligatoire(ChampPatient.PRENOM, saisie.prenom(), 100);
         String telephone = lireTelephone(saisie.telephone());
         LocalDate dateNaissance = lireDateNaissance(saisie.dateNaissance());
-        String adresse = lireTexteFacultatif("L'adresse", saisie.adresse(), 255);
+        String adresse = lireTexteFacultatif(ChampPatient.ADRESSE, saisie.adresse(), 255);
 
         Patient patient = chargerProfil(patientId);
         patient.setNom(nom);
@@ -88,52 +89,56 @@ public class PatientService {
 
     // ----- Contrôle des valeurs saisies -----
 
-    private String lireTexteObligatoire(String champ, String valeur, int longueurMax) {
+    private String lireTexteObligatoire(ChampPatient champ, String valeur, int longueurMax) {
         String texte = lireTexteFacultatif(champ, valeur, longueurMax);
         if (texte == null) {
-            throw new DonneesInvalidesException(champ + " est obligatoire.");
+            throw new DonneesInvalidesException(champ.getLibelle() + " est obligatoire.", champ);
         }
         return texte;
     }
 
     // Retourne null si le champ est vide
-    private String lireTexteFacultatif(String champ, String valeur, int longueurMax) {
+    private String lireTexteFacultatif(ChampPatient champ, String valeur, int longueurMax) {
         if (StringHelper.isBlank(valeur)) {
             return null;
         }
         String texte = valeur.trim();
         if (texte.length() > longueurMax) {
-            throw new DonneesInvalidesException(champ + " dépasse " + longueurMax + " caractères.");
+            throw new DonneesInvalidesException(champ.getLibelle() + " dépasse " + longueurMax + " caractères.", champ);
         }
         return texte;
     }
 
     private String lireEmail(String valeur) {
-        String email = lireTexteObligatoire("L'email", valeur, 150).toLowerCase(Locale.ROOT);
+        String email = lireTexteObligatoire(ChampPatient.EMAIL, valeur, 150).toLowerCase(Locale.ROOT);
         if (!email.matches(FORMAT_EMAIL)) {
-            throw new DonneesInvalidesException("L'email n'est pas valide (exemple : nom@domaine.ma).");
+            throw new DonneesInvalidesException("L'email n'est pas valide (exemple : nom@domaine.ma).",
+                    ChampPatient.EMAIL);
         }
         return email;
     }
 
     private String lireTelephone(String valeur) {
-        String telephone = lireTexteFacultatif("Le téléphone", valeur, 30);
+        String telephone = lireTexteFacultatif(ChampPatient.TELEPHONE, valeur, 30);
         if (telephone != null && !telephone.matches(FORMAT_TELEPHONE)) {
-            throw new DonneesInvalidesException("Le téléphone n'est pas valide (exemple : 0612345678).");
+            throw new DonneesInvalidesException("Le téléphone n'est pas valide (exemple : 0612345678).",
+                    ChampPatient.TELEPHONE);
         }
         return telephone;
     }
 
     private LocalDate lireDateNaissance(String valeur) {
-        String texte = lireTexteObligatoire("La date de naissance", valeur, 10);
+        String texte = lireTexteObligatoire(ChampPatient.DATE_NAISSANCE, valeur, 10);
         LocalDate date;
         try {
             date = LocalDate.parse(texte, FORMAT_DATE);
         } catch (DateTimeParseException e) {
-            throw new DonneesInvalidesException("La date de naissance doit être au format jj/mm/aaaa.");
+            throw new DonneesInvalidesException("La date de naissance doit être au format jj/mm/aaaa.",
+                    ChampPatient.DATE_NAISSANCE);
         }
         if (date.isAfter(LocalDate.now())) {
-            throw new DonneesInvalidesException("La date de naissance ne peut pas être dans le futur.");
+            throw new DonneesInvalidesException("La date de naissance ne peut pas être dans le futur.",
+                    ChampPatient.DATE_NAISSANCE);
         }
         return date;
     }
@@ -141,13 +146,13 @@ public class PatientService {
     private void verifierMotDePasse(String motDePasse, String confirmation) {
         if (StringHelper.isBlank(motDePasse) || motDePasse.length() < LONGUEUR_MIN_MOT_DE_PASSE) {
             throw new DonneesInvalidesException("Le mot de passe doit contenir au moins "
-                    + LONGUEUR_MIN_MOT_DE_PASSE + " caractères.");
+                    + LONGUEUR_MIN_MOT_DE_PASSE + " caractères.", ChampPatient.MOT_DE_PASSE);
         }
         if (motDePasse.length() > 255) {
-            throw new DonneesInvalidesException("Le mot de passe dépasse 255 caractères.");
+            throw new DonneesInvalidesException("Le mot de passe dépasse 255 caractères.", ChampPatient.MOT_DE_PASSE);
         }
         if (!motDePasse.equals(confirmation)) {
-            throw new DonneesInvalidesException("Les deux mots de passe sont différents.");
+            throw new DonneesInvalidesException("Les deux mots de passe sont différents.", ChampPatient.CONFIRMATION);
         }
     }
 }

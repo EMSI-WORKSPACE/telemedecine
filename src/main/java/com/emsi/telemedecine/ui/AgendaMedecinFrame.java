@@ -9,6 +9,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import java.awt.BorderLayout;
@@ -33,8 +34,10 @@ class AgendaMedecinFrame extends JInternalFrame {
     private final JLabel labelPeriode = new JLabel();
     private final TableDonnees<RendezVousResultat> table = new TableDonnees<>(
             new String[]{"Jour", "Date", "Heure", "Patient", "Motif", "Statut"},
+            "Aucun rendez-vous sur cette période.",
             r -> new Object[]{r.date().getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.FRENCH),
-                    DateHelper.format(r.date()), DateHelper.format(r.heure()), r.patient(), r.motif(), r.statut()});
+                    DateHelper.format(r.date()), DateHelper.format(r.heure()), r.patient(), r.motif(),
+                    LibelleStatut.de(r.statut())});
     private final JButton boutonActualiser = new JButton("Actualiser");
     private final JButton boutonAccepter = new JButton("Accepter");
     private final JButton boutonRefuser = new JButton("Refuser");
@@ -69,8 +72,12 @@ class AgendaMedecinFrame extends JInternalFrame {
         boutons.add(boutonAccepter);
         boutons.add(boutonRefuser);
         boutonActualiser.addActionListener(e -> actualiser());
-        boutonAccepter.addActionListener(e -> repondre(boutonAccepter, rendezVousService::accepter));
-        boutonRefuser.addActionListener(e -> repondre(boutonRefuser, rendezVousService::refuser));
+        boutonAccepter.addActionListener(e -> repondre(boutonAccepter, table.getSelection(), rendezVousService::accepter));
+        boutonRefuser.addActionListener(e -> confirmerRefus());
+        table.surSelection(r -> {
+            boutonAccepter.setEnabled(r != null && r.acceptable());
+            boutonRefuser.setEnabled(r != null && r.refusable());
+        });
 
         add(navigation, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
@@ -105,13 +112,18 @@ class AgendaMedecinFrame extends JInternalFrame {
                 });
     }
 
-    private void repondre(JButton bouton, BiConsumer<Long, Long> reponse) {
-        RendezVousResultat rendezVous = table.lireSelection();
-        if (rendezVous != null) {
-            TacheFond.executer(this, bouton, () -> {
-                reponse.accept(medecinId, rendezVous.id());
-                return null;
-            }, resultat -> actualiser());
+    private void confirmerRefus() {
+        RendezVousResultat rendezVous = table.getSelection();
+        if (JOptionPane.showConfirmDialog(this, "Refuser ce rendez-vous ? Le créneau redeviendra libre.",
+                "Confirmation", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+            repondre(boutonRefuser, rendezVous, rendezVousService::refuser);
         }
+    }
+
+    private void repondre(JButton bouton, RendezVousResultat rendezVous, BiConsumer<Long, Long> reponse) {
+        TacheFond.executer(this, bouton, () -> {
+            reponse.accept(medecinId, rendezVous.id());
+            return null;
+        }, resultat -> actualiser());
     }
 }

@@ -14,14 +14,13 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Recherche de médecins avec filtres et tri. */
 class RechercheMedecinFrame extends JInternalFrame {
@@ -38,18 +37,16 @@ class RechercheMedecinFrame extends JInternalFrame {
     private final JButton boutonRechercher = new JButton("Rechercher");
     private final JLabel labelNombre = new JLabel(" ");
 
-    private final DefaultTableModel modeleTable = new DefaultTableModel(
-            new String[]{"Nom", "Prénom", "Spécialité", "Expérience (ans)", "Description"}, 0) {
-        @Override
-        public boolean isCellEditable(int ligne, int colonne) {
-            return false;
-        }
-    };
+    private final TableDonnees<MedecinResultat> table = new TableDonnees<>(
+            new String[]{"Nom", "Prénom", "Spécialité", "Expérience (ans)", "Description"},
+            "Aucun médecin ne correspond à ces critères.",
+            m -> new Object[]{m.nom(), m.prenom(), m.specialite(), m.anneesExperience(), m.description()});
 
-    RechercheMedecinFrame(RechercheMedecinService rechercheMedecinService) {
+    RechercheMedecinFrame(RechercheMedecinService rechercheMedecinService, Consumer<MedecinResultat> actionReserver) {
         super("Rechercher un médecin", true, true, true); // redimensionnable, fermable, agrandissable
         this.rechercheMedecinService = rechercheMedecinService;
         construireFenetre();
+        table.surDoubleClic(actionReserver);
         chargerSpecialites();
     }
 
@@ -72,7 +69,6 @@ class RechercheMedecinFrame extends JInternalFrame {
         criteres.add(filtres);
         criteres.add(tri);
 
-        JTable table = new JTable(modeleTable);
         table.getColumnModel().getColumn(4).setPreferredWidth(260);
         labelNombre.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 
@@ -105,12 +101,7 @@ class RechercheMedecinFrame extends JInternalFrame {
     }
 
     private void afficher(List<MedecinResultat> medecins) {
-        modeleTable.setRowCount(0);
-        for (MedecinResultat medecin : medecins) {
-            modeleTable.addRow(new Object[]{medecin.nom(), medecin.prenom(), medecin.specialite(),
-                    medecin.anneesExperience(), medecin.description()});
-        }
-        labelNombre.setText(medecins.isEmpty()
-                ? "Aucun médecin trouvé." : medecins.size() + " médecin(s) trouvé(s).");
+        table.afficher(medecins);
+        labelNombre.setText(medecins.size() + " médecin(s) trouvé(s). Double-cliquez sur une ligne pour réserver.");
     }
 }

@@ -6,7 +6,14 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 /** Créneau d'un médecin affiché dans les écrans. */
-public record Creneau(Long id, LocalDate date, LocalTime debut, LocalTime fin, boolean libre) {
+public record Creneau(Long id, LocalDate date, LocalTime debut, LocalTime fin, boolean libre, boolean reserve) {
+
+    public String etat() {
+        if (libre) {
+            return "Libre";
+        }
+        return reserve ? "Réservé" : "Passé";
+    }
 
     // Texte affiché dans les listes déroulantes
     @Override

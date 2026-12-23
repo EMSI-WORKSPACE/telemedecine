@@ -16,6 +16,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Rendez-vous du patient : modification, annulation et arrivée en salle d'attente. */
 class MesRendezVousFrame extends JInternalFrame {
@@ -26,9 +27,9 @@ class MesRendezVousFrame extends JInternalFrame {
     private final Long patientId;
 
     private final TableDonnees<RendezVousResultat> table = new TableDonnees<>(
-            new String[]{"Date", "Heure", "Médecin", "Motif", "Statut"},
+            new String[]{"Date", "Heure", "Médecin", "Motif", "Statut"}, "Vous n'avez aucun rendez-vous.",
             r -> new Object[]{DateHelper.format(r.date()), DateHelper.format(r.heure()), r.medecin(),
-                    r.motif(), r.statut()});
+                    r.motif(), LibelleStatut.de(r.statut())});
     private final JButton boutonActualiser = new JButton("Actualiser");
     private final JButton boutonModifier = new JButton("Modifier");
     private final JButton boutonAnnuler = new JButton("Annuler le rendez-vous");
@@ -56,6 +57,12 @@ class MesRendezVousFrame extends JInternalFrame {
         boutonAnnuler.addActionListener(e -> annuler());
         boutonPresence.addActionListener(e -> signalerPresence());
 
+        table.surSelection(r -> {
+            boutonModifier.setEnabled(r != null && r.modifiable());
+            boutonAnnuler.setEnabled(r != null && r.modifiable());
+            boutonPresence.setEnabled(r != null && r.presencePossible());
+        });
+
         add(new JScrollPane(table), BorderLayout.CENTER);
         add(boutons, BorderLayout.SOUTH);
         setSize(700, 340);
@@ -68,12 +75,10 @@ class MesRendezVousFrame extends JInternalFrame {
 
     // Charge les créneaux libres du médecin avant d'ouvrir le formulaire
     private void preparerModification() {
-        RendezVousResultat rendezVous = table.lireSelection();
-        if (rendezVous != null) {
-            TacheFond.executer(this, boutonModifier,
+        RendezVousResultat rendezVous = table.getSelection();
+        TacheFond.executer(this, boutonModifier,
                     () -> disponibiliteService.listerCreneauxLibres(rendezVous.medecinId()),
                     creneaux -> modifier(rendezVous, creneaux));
-        }
     }
 
     private void modifier(RendezVousResultat rendezVous, List<Creneau> creneaux) {
@@ -87,6 +92,12 @@ class MesRendezVousFrame extends JInternalFrame {
         formulaire.ajouterLigne("Créneau", listeCreneaux);
         formulaire.ajouterLigne("Motif *", champMotif);
         formulaire.ajouterLigne("Description", champDescription);
+        ouvrirFormulaire(formulaire, rendezVous, listeCreneaux, champMotif, champDescription);
+    }
+
+    // Se rouvre avec les mêmes champs en cas d'erreur : la saisie n'est pas perdue
+    private void ouvrirFormulaire(FormulairePanel formulaire, RendezVousResultat rendezVous,
+                                  JComboBox<Object> listeCreneaux, JTextField champMotif, JTextField champDescription) {
         int choix = JOptionPane.showConfirmDialog(this, formulaire, "Modifier le rendez-vous",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (choix != JOptionPane.OK_OPTION) {
@@ -96,13 +107,14 @@ class MesRendezVousFrame extends JInternalFrame {
         Long creneauId = listeCreneaux.getSelectedItem() instanceof Creneau creneau ? creneau.id() : null;
         String motif = champMotif.getText();
         String description = champDescription.getText();
-        lancer(boutonModifier, "Rendez-vous modifié.", () ->
-                rendezVousService.modifier(patientId, rendezVous.id(), creneauId, motif, description));
+        lancer(boutonModifier, "Rendez-vous modifié.",
+                () -> rendezVousService.modifier(patientId, rendezVous.id(), creneauId, motif, description),
+                erreur -> ouvrirFormulaire(formulaire, rendezVous, listeCreneaux, champMotif, champDescription));
     }
 
     private void annuler() {
-        RendezVousResultat rendezVous = table.lireSelection();
-        if (rendezVous != null && JOptionPane.showConfirmDialog(this, "Annuler ce rendez-vous ?",
+        RendezVousResultat rendezVous = table.getSelection();
+        if (JOptionPane.showConfirmDialog(this, "Annuler ce rendez-vous ?",
                 "Confirmation", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             lancer(boutonAnnuler, "Rendez-vous annulé.",
                     () -> rendezVousService.annuler(patientId, rendezVous.id()));
@@ -110,21 +122,23 @@ class MesRendezVousFrame extends JInternalFrame {
     }
 
     private void signalerPresence() {
-        RendezVousResultat rendezVous = table.lireSelection();
-        if (rendezVous != null) {
-            lancer(boutonPresence, "Présence signalée. Ouvrez la salle d'attente pour voir votre position.",
+        RendezVousResultat rendezVous = table.getSelection();
+        lancer(boutonPresence, "Présence signalée. Ouvrez la salle d'attente pour voir votre position.",
                     () -> salleAttenteService.signalerPresence(patientId, rendezVous.id()));
-        }
     }
 
     // Exécute l'action, recharge la table puis affiche le message
     private void lancer(JButton bouton, String message, Runnable action) {
+        lancer(bouton, message, action, erreur -> { });
+    }
+
+    private void lancer(JButton bouton, String message, Runnable action, Consumer<Throwable> apresErreur) {
         TacheFond.executer(this, bouton, () -> {
             action.run();
             return message;
         }, texte -> {
             actualiser();
             JOptionPane.showMessageDialog(this, texte, "Mes rendez-vous", JOptionPane.INFORMATION_MESSAGE);
-        });
+        }, apresErreur);
     }
 }
