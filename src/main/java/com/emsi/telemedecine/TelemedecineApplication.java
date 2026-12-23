@@ -1,6 +1,6 @@
 package com.emsi.telemedecine;
 
-import com.emsi.telemedecine.ui.MainFrame;
+import com.emsi.telemedecine.ui.LoginFrame;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -17,7 +17,7 @@ public class TelemedecineApplication  {
                 .run(args);
 
         // All Swing work must happen on the Event Dispatch Thread
-        SwingUtilities.invokeLater(() -> ctx.getBean(MainFrame.class).setVisible(true));
+        SwingUtilities.invokeLater(() -> ctx.getBean(LoginFrame.class).ouvrir());
 
     }
 }
