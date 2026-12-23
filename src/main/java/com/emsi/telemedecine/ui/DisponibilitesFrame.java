@@ -7,6 +7,7 @@ import com.emsi.telemedecine.service.DisponibiliteService;
 import javax.swing.JButton;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -29,9 +30,9 @@ class DisponibilitesFrame extends JInternalFrame {
     private final JSpinner champDebut;
     private final JSpinner champFin;
     private final TableDonnees<Creneau> table = new TableDonnees<>(
-            new String[]{"Date", "Début", "Fin", "État"},
+            new String[]{"Date", "Début", "Fin", "État"}, "Aucun créneau. Ajoutez-en un ci-dessus.",
             c -> new Object[]{DateHelper.format(c.date()), DateHelper.format(c.debut()),
-                    DateHelper.format(c.fin()), c.libre() ? "Libre" : "Réservé ou passé"});
+                    DateHelper.format(c.fin()), c.etat()});
     private final JButton boutonActualiser = new JButton("Actualiser");
     private final JButton boutonAjouter = new JButton("Ajouter");
     private final JButton boutonSupprimer = new JButton("Supprimer");
@@ -65,6 +66,7 @@ class DisponibilitesFrame extends JInternalFrame {
         boutonActualiser.addActionListener(e -> actualiser());
         boutonAjouter.addActionListener(e -> ajouter());
         boutonSupprimer.addActionListener(e -> supprimer());
+        table.surSelection(c -> boutonSupprimer.setEnabled(c != null && !c.reserve()));
 
         add(saisie, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
@@ -96,8 +98,9 @@ class DisponibilitesFrame extends JInternalFrame {
     }
 
     private void supprimer() {
-        Creneau creneau = table.lireSelection();
-        if (creneau != null) {
+        Creneau creneau = table.getSelection();
+        if (JOptionPane.showConfirmDialog(this, "Supprimer le créneau du " + creneau + " ?",
+                "Confirmation", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             lancer(boutonSupprimer, () -> disponibiliteService.supprimer(medecinId, creneau.id()));
         }
     }

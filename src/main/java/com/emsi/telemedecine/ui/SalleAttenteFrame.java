@@ -24,7 +24,7 @@ class SalleAttenteFrame extends JInternalFrame {
     private final Timer minuteur = new Timer(DELAI_MS, e -> actualiser());
 
     private final TableDonnees<PlaceAttente> table = new TableDonnees<>(
-            new String[]{"Position", "Patient", "Médecin", "Heure", "Motif"},
+            new String[]{"Position", "Patient", "Médecin", "Heure", "Motif"}, "Personne en salle d'attente.",
             p -> new Object[]{p.position(), p.patient(), p.medecin(), DateHelper.format(p.heure()), p.motif()});
     private final JLabel labelEtat = new JLabel("Chargement...");
     private final JButton boutonActualiser = new JButton("Actualiser");
@@ -57,8 +57,7 @@ class SalleAttenteFrame extends JInternalFrame {
             return;
         }
         table.afficher(places);
-        labelEtat.setText((places.isEmpty() ? "Personne en attente" : places.size() + " en attente")
-                + " - mis à jour à " + LocalTime.now().withNano(0));
+        labelEtat.setText(places.size() + " en attente - mis à jour à " + LocalTime.now().withNano(0));
         minuteur.restart();
     }
 

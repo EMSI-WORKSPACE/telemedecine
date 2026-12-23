@@ -10,6 +10,7 @@ import com.emsi.telemedecine.service.RechercheMedecinService;
 import com.emsi.telemedecine.service.RendezVousService;
 import com.emsi.telemedecine.service.SalleAttenteService;
 import com.emsi.telemedecine.service.SessionService;
+import com.emsi.telemedecine.service.StatistiqueService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,7 @@ public class MainFrame extends JFrame {
     private final DisponibiliteService disponibiliteService;
     private final RendezVousService rendezVousService;
     private final SalleAttenteService salleAttenteService;
+    private final StatistiqueService statistiqueService;
     private final ObjectProvider<LoginFrame> loginFrame;
 
     private final JDesktopPane bureau = new JDesktopPane();
@@ -46,7 +48,7 @@ public class MainFrame extends JFrame {
     public MainFrame(AuthService authService, SessionService sessionService, PatientService patientService,
                      RechercheMedecinService rechercheMedecinService, DisponibiliteService disponibiliteService,
                      RendezVousService rendezVousService, SalleAttenteService salleAttenteService,
-                     ObjectProvider<LoginFrame> loginFrame) {
+                     StatistiqueService statistiqueService, ObjectProvider<LoginFrame> loginFrame) {
         this.authService = authService;
         this.sessionService = sessionService;
         this.patientService = patientService;
@@ -54,6 +56,7 @@ public class MainFrame extends JFrame {
         this.disponibiliteService = disponibiliteService;
         this.rendezVousService = rendezVousService;
         this.salleAttenteService = salleAttenteService;
+        this.statistiqueService = statistiqueService;
         this.loginFrame = loginFrame;
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
@@ -87,6 +90,7 @@ public class MainFrame extends JFrame {
             ajouterAction(menuMedecin, "Mon agenda", this::ouvrirAgenda);
             ajouterAction(menuMedecin, "Mes disponibilités", this::ouvrirDisponibilites);
             ajouterAction(menuMedecin, "Salle d'attente", this::ouvrirSalleAttenteMedecin);
+            ajouterAction(menuMedecin, "Statistiques", this::ouvrirStatistiques);
             barre.add(menuMedecin);
         }
         // Le menu Administrateur sera ajouté ici
@@ -123,11 +127,12 @@ public class MainFrame extends JFrame {
     }
 
     private void ouvrirRecherche() {
-        ouvrirFenetre(RechercheMedecinFrame.class, () -> new RechercheMedecinFrame(rechercheMedecinService));
+        ouvrirFenetre(RechercheMedecinFrame.class, () -> new RechercheMedecinFrame(rechercheMedecinService,
+                medecin -> ouvrirReservation().choisirMedecin(medecin.id())));
     }
 
-    private void ouvrirReservation() {
-        ouvrirFenetre(ReservationFrame.class, () -> new ReservationFrame(rechercheMedecinService,
+    private ReservationFrame ouvrirReservation() {
+        return ouvrirFenetre(ReservationFrame.class, () -> new ReservationFrame(rechercheMedecinService,
                 disponibiliteService, rendezVousService, idUtilisateur()));
     }
 
@@ -151,6 +156,10 @@ public class MainFrame extends JFrame {
                 () -> new DisponibilitesFrame(disponibiliteService, idUtilisateur()));
     }
 
+    private void ouvrirStatistiques() {
+        ouvrirFenetre(StatistiquesFrame.class, () -> new StatistiquesFrame(statistiqueService, idUtilisateur()));
+    }
+
     private void ouvrirSalleAttenteMedecin() {
         Long medecinId = idUtilisateur();
         ouvrirFenetre(SalleAttenteFrame.class,
@@ -158,19 +167,20 @@ public class MainFrame extends JFrame {
     }
 
     // Si la fenêtre existe déjà, on la remet au premier plan au lieu d'en créer une autre
-    private void ouvrirFenetre(Class<? extends JInternalFrame> type, Supplier<JInternalFrame> creation) {
+    private <T extends JInternalFrame> T ouvrirFenetre(Class<T> type, Supplier<T> creation) {
         for (JInternalFrame fenetre : bureau.getAllFrames()) {
             if (type.isInstance(fenetre)) {
                 activer(fenetre);
-                return;
+                return type.cast(fenetre);
             }
         }
-        JInternalFrame fenetre = creation.get();
+        T fenetre = creation.get();
         int decalage = 30 * bureau.getAllFrames().length;
         fenetre.setLocation(20 + decalage, 20 + decalage);
         bureau.add(fenetre);
         fenetre.setVisible(true);
         activer(fenetre);
+        return fenetre;
     }
 
     private void activer(JInternalFrame fenetre) {

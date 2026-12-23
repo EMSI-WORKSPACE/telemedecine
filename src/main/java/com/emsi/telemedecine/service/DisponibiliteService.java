@@ -44,7 +44,8 @@ public class DisponibiliteService {
                 .setParameter("medecinId", medecinId)
                 .setParameter("aujourdhui", LocalDate.now())
                 .getResultStream()
-                .map(d -> new Creneau(d.getId(), d.getDate(), d.getHeureDebut(), d.getHeureFin(), estLibre(d)))
+                .map(d -> new Creneau(d.getId(), d.getDate(), d.getHeureDebut(), d.getHeureFin(),
+                        estLibre(d), estReserve(d)))
                 .toList();
     }
 
@@ -77,7 +78,7 @@ public class DisponibiliteService {
         if (!creneau.getMedecin().getId().equals(medecinId)) {
             throw new OperationInterditeException("Ce créneau appartient à un autre médecin.");
         }
-        if (creneau.getRendezVous() != null) {
+        if (estReserve(creneau)) {
             throw new OperationInterditeException("Ce créneau est réservé : refusez d'abord le rendez-vous.");
         }
         disponibiliteRepository.delete(creneau);
@@ -110,10 +111,14 @@ public class DisponibiliteService {
     }
 
     boolean estLibre(Disponibilite creneau) {
-        return creneau.isDisponible() && creneau.getRendezVous() == null
-                && DateHelper.isFuture(creneau.getDate(), creneau.getHeureDebut())
-                && rendezVousRepository.findByMedecinIdAndDate(creneau.getMedecin().getId(), creneau.getDate())
-                .stream().noneMatch(rendezVous -> commencePendant(rendezVous, creneau));
+        return creneau.isDisponible() && !estReserve(creneau)
+                && DateHelper.isFuture(creneau.getDate(), creneau.getHeureDebut());
+    }
+
+    private boolean estReserve(Disponibilite creneau) {
+        return creneau.getRendezVous() != null
+                || rendezVousRepository.findByMedecinIdAndDate(creneau.getMedecin().getId(), creneau.getDate())
+                .stream().anyMatch(rendezVous -> commencePendant(rendezVous, creneau));
     }
 
     // Vrai si un rendez-vous actif commence pendant le créneau

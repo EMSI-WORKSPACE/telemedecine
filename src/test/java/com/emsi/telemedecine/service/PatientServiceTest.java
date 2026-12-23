@@ -2,6 +2,7 @@ package com.emsi.telemedecine.service;
 
 import com.emsi.telemedecine.entity.DossierMedical;
 import com.emsi.telemedecine.entity.Patient;
+import com.emsi.telemedecine.enums.ChampPatient;
 import com.emsi.telemedecine.enums.Role;
 import com.emsi.telemedecine.exception.DonneesInvalidesException;
 import com.emsi.telemedecine.exception.EmailDejaUtiliseException;
@@ -91,6 +92,14 @@ class PatientServiceTest {
     void inscriptionRefuseUnMotDePasseCourtOuDifferent() {
         verifierRefus(inscription("Alaoui", "sara@test.ma", "15/04/1996", "abc", "abc"));
         verifierRefus(inscription("Alaoui", "sara@test.ma", "15/04/1996", "secret1", "secret2"));
+    }
+
+    @Test
+    void lErreurIndiqueLeChampConcerne() {
+        DonneesInvalidesException erreur = assertThrows(DonneesInvalidesException.class,
+                () -> patientService.inscrire(
+                        inscription("Alaoui", "sara", "15/04/1996", "secret1", "secret1")));
+        assertEquals(ChampPatient.EMAIL, erreur.getChamp());
     }
 
     @Test
