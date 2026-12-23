@@ -20,6 +20,9 @@ import java.time.LocalTime;
 @Table(name = "rendez_vous")
 public class RendezVous {
 
+    @Column(name = "rappel_envoye", nullable = false)
+    private boolean rappelEnvoye;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -122,4 +125,7 @@ public class RendezVous {
     public void setStatut(StatutRendezVous statut) {
         this.statut = statut;
     }
+
+    public boolean isRappelEnvoye() { return rappelEnvoye; }
+    public void setRappelEnvoye(boolean rappelEnvoye) { this.rappelEnvoye = rappelEnvoye; }
 }

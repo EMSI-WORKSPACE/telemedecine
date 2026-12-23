@@ -8,6 +8,9 @@ import java.time.LocalDate;
 @Table(name = "compte_rendu")
 public class CompteRendu {
 
+    @Column(name = "diagnostic", length = 2000)
+    private String diagnostic;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -75,4 +78,7 @@ public class CompteRendu {
     public void setDateCreation(LocalDate dateCreation) {
         this.dateCreation = dateCreation;
     }
+
+    public String getDiagnostic() { return diagnostic; }
+    public void setDiagnostic(String diagnostic) { this.diagnostic = diagnostic; }
 }

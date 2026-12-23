@@ -9,6 +9,9 @@ import java.time.LocalDateTime;
 @Table(name = "paiement")
 public class Paiement {
 
+    @Column(name = "montant_paye", nullable = false)
+    private double montantPaye;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -94,4 +97,7 @@ public class Paiement {
     public void setConsultation(Consultation consultation) {
         this.consultation = consultation;
     }
+
+    public double getMontantPaye() { return montantPaye; }
+    public void setMontantPaye(double montantPaye) { this.montantPaye = montantPaye; }
 }

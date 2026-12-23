@@ -3,6 +3,7 @@ package com.emsi.telemedecine.ui;
 import com.emsi.telemedecine.entity.User;
 import com.emsi.telemedecine.enums.Role;
 import com.emsi.telemedecine.helper.StringHelper;
+import com.emsi.telemedecine.medigest.MediGestUi;
 import com.emsi.telemedecine.service.AuthService;
 import com.emsi.telemedecine.service.DisponibiliteService;
 import com.emsi.telemedecine.service.PatientService;
@@ -42,13 +43,15 @@ public class MainFrame extends JFrame {
     private final SalleAttenteService salleAttenteService;
     private final StatistiqueService statistiqueService;
     private final ObjectProvider<LoginFrame> loginFrame;
+    private final MediGestUi mediGestUi;
 
     private final JDesktopPane bureau = new JDesktopPane();
 
     public MainFrame(AuthService authService, SessionService sessionService, PatientService patientService,
                      RechercheMedecinService rechercheMedecinService, DisponibiliteService disponibiliteService,
                      RendezVousService rendezVousService, SalleAttenteService salleAttenteService,
-                     StatistiqueService statistiqueService, ObjectProvider<LoginFrame> loginFrame) {
+                     StatistiqueService statistiqueService, ObjectProvider<LoginFrame> loginFrame,
+                     MediGestUi mediGestUi) {
         this.authService = authService;
         this.sessionService = sessionService;
         this.patientService = patientService;
@@ -58,10 +61,11 @@ public class MainFrame extends JFrame {
         this.salleAttenteService = salleAttenteService;
         this.statistiqueService = statistiqueService;
         this.loginFrame = loginFrame;
+        this.mediGestUi = mediGestUi;
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         add(bureau);
-        setSize(900, 600);
+        setSize(1100, 750);
         setLocationRelativeTo(null);
     }
 
@@ -93,7 +97,7 @@ public class MainFrame extends JFrame {
             ajouterAction(menuMedecin, "Statistiques", this::ouvrirStatistiques);
             barre.add(menuMedecin);
         }
-        // Le menu Administrateur sera ajouté ici
+        mediGestUi.install(bureau, barre, utilisateur);
 
         JMenu menuCompte = new JMenu("Compte");
         ajouterAction(menuCompte, "Déconnexion", this::seDeconnecter);
